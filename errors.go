@@ -4,10 +4,11 @@ import "fmt"
 
 // APIError represents an error response returned by the K Khay API.
 type APIError struct {
-	Status  int         `json:"status"`
-	Message string      `json:"message"`
-	Code    string      `json:"code,omitempty"`
-	Details interface{} `json:"details,omitempty"`
+	Status     int         `json:"status"`
+	Message    string      `json:"message"`
+	Code       string      `json:"code,omitempty"`
+	Details    interface{} `json:"details,omitempty"`
+	RetryAfter int         `json:"retryAfter,omitempty"`
 }
 
 func (e *APIError) Error() string {

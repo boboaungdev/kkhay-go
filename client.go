@@ -15,7 +15,7 @@ import (
 )
 
 // Version of the K Khay Go SDK.
-const Version = "1.0.4"
+const Version = "1.0.5"
 
 // DefaultBaseURL is the production API endpoint.
 const DefaultBaseURL = "https://api.kkhay.com"
@@ -123,10 +123,11 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body interf
 
 	if resp.StatusCode >= 400 {
 		var errResp struct {
-			Message string      `json:"message"`
-			Error   string      `json:"error"`
-			Code    string      `json:"code"`
-			Details interface{} `json:"details"`
+			Message    string      `json:"message"`
+			Error      string      `json:"error"`
+			Code       string      `json:"code"`
+			Details    interface{} `json:"details"`
+			RetryAfter int         `json:"retryAfter"`
 		}
 		_ = json.Unmarshal(respData, &errResp)
 
@@ -138,11 +139,22 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body interf
 			errMsg = string(respData)
 		}
 
+		retryAfter := 0
+		if hdr := strings.TrimSpace(resp.Header.Get("Retry-After")); hdr != "" {
+			if n, err := strconv.Atoi(hdr); err == nil && n > 0 {
+				retryAfter = n
+			}
+		}
+		if retryAfter == 0 && errResp.RetryAfter > 0 {
+			retryAfter = errResp.RetryAfter
+		}
+
 		return &APIError{
-			Status:  resp.StatusCode,
-			Message: errMsg,
-			Code:    errResp.Code,
-			Details: errResp.Details,
+			Status:     resp.StatusCode,
+			Message:    errMsg,
+			Code:       errResp.Code,
+			Details:    errResp.Details,
+			RetryAfter: retryAfter,
 		}
 	}
 
@@ -174,10 +186,10 @@ func (c *Client) CreateInvoice(ctx context.Context, req CreateInvoiceRequest) (*
 	}
 
 	if strings.TrimSpace(req.PayNetwork) == "" {
-		return nil, errors.New("kkhay: PayNetwork is required (e.g. 'bsc', 'polygon', 'solana', 'bitcoin')")
+		return nil, errors.New("kkhay: PayNetwork is required (e.g. 'base', 'bsc', 'polygon', 'solana', 'bitcoin')")
 	}
 	if strings.TrimSpace(req.PayToken) == "" {
-		return nil, errors.New("kkhay: PayToken is required (e.g. 'USDT', 'USDC', 'BTC', 'ETH', 'SOL')")
+		return nil, errors.New("kkhay: PayToken is required (e.g. 'USDC', 'USDT', 'BTC', 'ETH', 'SOL')")
 	}
 
 	req.Amount = amount

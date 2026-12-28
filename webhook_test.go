@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"testing"
 )
 
@@ -20,6 +21,16 @@ func TestWebhookSignatureVerification(t *testing.T) {
 		t.Errorf("expected signature to be valid")
 	}
 
+	// Valid with whitespace padding
+	if !VerifyWebhookSignature(payload, "  "+validSig+"\n", secret) {
+		t.Errorf("expected padded signature to be valid")
+	}
+
+	// Valid with uppercase hex
+	if !VerifyWebhookSignature(payload, strings.ToUpper(validSig), secret) {
+		t.Errorf("expected uppercase signature to be valid")
+	}
+
 	// Tampered payload
 	tampered := []byte(`{"event":"payment.paid","invoice_id":"inv_999","gateway_id":"gw_456"}`)
 	if VerifyWebhookSignature(tampered, validSig, secret) {
@@ -31,14 +42,20 @@ func TestWebhookSignatureVerification(t *testing.T) {
 		t.Errorf("expected signature to fail on wrong secret")
 	}
 
-	// Empty sig
+	// Empty or whitespace sig
 	if VerifyWebhookSignature(payload, "", secret) {
 		t.Errorf("expected signature to fail on empty signature")
 	}
+	if VerifyWebhookSignature(payload, "   ", secret) {
+		t.Errorf("expected signature to fail on whitespace signature")
+	}
 
-	// Empty secret
+	// Empty or whitespace secret
 	if VerifyWebhookSignature(payload, validSig, "") {
 		t.Errorf("expected signature to fail on empty secret")
+	}
+	if VerifyWebhookSignature(payload, validSig, "   ") {
+		t.Errorf("expected signature to fail on whitespace secret")
 	}
 }
 

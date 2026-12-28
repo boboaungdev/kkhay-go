@@ -17,7 +17,7 @@ var (
 
 // VerifyWebhookSignature verifies the HMAC-SHA256 signature sent with incoming IPN webhooks.
 func VerifyWebhookSignature(payload []byte, signature string, ipnSecret string) bool {
-	sig := strings.TrimSpace(signature)
+	sig := strings.ToLower(strings.TrimSpace(signature))
 	secret := strings.TrimSpace(ipnSecret)
 	if sig == "" || secret == "" {
 		return false

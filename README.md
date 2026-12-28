@@ -34,7 +34,7 @@ Accept cryptocurrency payments across **190+ blockchain networks** and **500+ to
 ## 📦 Installation
 
 ```bash
-go get github.com/boboaungdev/kkhay-go@v1.0.4
+go get github.com/boboaungdev/kkhay-go@v1.0.5
 ```
 
 *(Requires Go 1.20 or newer)*
@@ -71,8 +71,8 @@ func main() {
     resp, err := client.CreateInvoice(ctx, kkhay.CreateInvoiceRequest{
         Amount:        49.99,
         Currency:      "USD",
-        PayNetwork:    "bsc",       // "bsc", "polygon", "base", "arbitrum", "ethereum", "solana", "bitcoin", "ton"
-        PayToken:      "USDT",      // "USDT", "USDC", "BTC", "ETH", "SOL", "TON"
+        PayNetwork:    "base",      // EVM chains support native + tokens ("base", "bsc", "polygon", "arbitrum", "ethereum")
+        PayToken:      "USDC",      // Non-EVM chains accept native coins only ("SOL", "TON", "TRX", "BTC", "XRP", etc.)
         OrderID:       "ORDER-9842",
         Title:         "Annual Pro Plan",
         CustomerName:  "Alice Smith",
@@ -194,26 +194,31 @@ func main() {
 
 ## 🌐 Supported Networks & Families
 
-| Network Family | Popular Chains | Supported Tokens |
+> **Non-EVM Native-Only Rule:** EVM networks (`185+` chains including `base`, `bsc`, `polygon`, `arbitrum`, `ethereum`, `optimism`, `avalanche`) support **both native coins and ERC-20/BEP-20 tokens** (`USDC`, `USDT`, `ETH`, `BNB`, `POL`, `DAI`). Non-EVM chains accept **native coins only**.
+
+| Network Family | Popular Chains | Supported Assets |
 | :--- | :--- | :--- |
-| **EVM (180+ Chains)** | Ethereum, BNB Smart Chain, Polygon, Arbitrum, Base, Optimism, Avalanche | USDT, USDC, ETH, BNB, POL, AVAX, DAI, and all ERC-20s |
-| **UTXO** | Bitcoin, Dogecoin, Litecoin, Bitcoin Cash | BTC, DOGE, LTC, BCH |
-| **Solana** | Solana Mainnet | SOL, USDT, USDC |
-| **TON** | The Open Network | TON, USDT |
-| **Tron (TVM)** | Tron Mainnet | TRX, USDT |
-| **XRPL** | XRP Ledger | XRP |
+| **EVM (185+ Chains)** | Base, BNB Smart Chain, Polygon, Arbitrum, Ethereum, Optimism, Avalanche | USDC, USDT, ETH, BNB, POL, AVAX, DAI, and all ERC-20s |
+| **UTXO** | Bitcoin, Dogecoin, Litecoin, Bitcoin Cash | BTC, DOGE, LTC, BCH (native only) |
+| **Solana** | Solana Mainnet | SOL (native only) |
+| **TON** | The Open Network | TON (native only) |
+| **Tron (TVM)** | Tron Mainnet | TRX (native only) |
+| **XRPL** | XRP Ledger | XRP (native only) |
 
 ---
 
 ## 🛡️ Error Handling
 
-The SDK returns structured `*kkhay.APIError` instances with HTTP status codes and error messages:
+The SDK returns structured `*kkhay.APIError` instances with HTTP status codes, error messages, and `RetryAfter` (seconds) on `HTTP 429` rate limits:
 
 ```go
 inv, err := client.GetInvoice(ctx, "inv_nonexistent")
 if err != nil {
     if apiErr, ok := err.(*kkhay.APIError); ok {
         fmt.Printf("API Error HTTP %d [%s]: %s\n", apiErr.Status, apiErr.Code, apiErr.Message)
+        if apiErr.Status == 429 && apiErr.RetryAfter > 0 {
+            fmt.Printf("Retry after %ds\n", apiErr.RetryAfter)
+        }
     } else {
         fmt.Printf("Unexpected error: %v\n", err)
     }

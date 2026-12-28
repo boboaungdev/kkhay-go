@@ -156,8 +156,8 @@ func TestCreateInvoiceSuccess(t *testing.T) {
 		if r.Header.Get("x-api-key") != "kkhay_live_test_key" {
 			t.Errorf("expected x-api-key header")
 		}
-		if r.Header.Get("User-Agent") != "kkhay-go/1.0.4" {
-			t.Errorf("expected User-Agent kkhay-go/1.0.4, got %s", r.Header.Get("User-Agent"))
+		if r.Header.Get("User-Agent") != "kkhay-go/1.0.5" {
+			t.Errorf("expected User-Agent kkhay-go/1.0.5, got %s", r.Header.Get("User-Agent"))
 		}
 
 		var req CreateInvoiceRequest
@@ -168,11 +168,11 @@ func TestCreateInvoiceSuccess(t *testing.T) {
 		if req.Amount != 49.99 {
 			t.Errorf("expected amount 49.99, got %f", req.Amount)
 		}
-		if req.PayNetwork != "bsc" {
-			t.Errorf("expected payNetwork bsc, got %s", req.PayNetwork)
+		if req.PayNetwork != "base" {
+			t.Errorf("expected payNetwork base, got %s", req.PayNetwork)
 		}
-		if req.PayToken != "USDT" {
-			t.Errorf("expected payToken USDT, got %s", req.PayToken)
+		if req.PayToken != "USDC" {
+			t.Errorf("expected payToken USDC, got %s", req.PayToken)
 		}
 
 		resp := CreateInvoiceResponse{
@@ -205,8 +205,8 @@ func TestCreateInvoiceSuccess(t *testing.T) {
 
 	resp, err := client.CreateInvoice(context.Background(), CreateInvoiceRequest{
 		Amount:     49.99,
-		PayNetwork: "BSC",
-		PayToken:   "usdt",
+		PayNetwork: "BASE",
+		PayToken:   "usdc",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error creating invoice: %v", err)
@@ -380,5 +380,40 @@ func TestCheckHealth(t *testing.T) {
 	}
 	if res["status"] != "ok" {
 		t.Errorf("expected status ok, got %v", res["status"])
+	}
+}
+
+func TestRateLimitRetryAfter(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/v1/gateway/invoices/inv_header") {
+			w.Header().Set("Retry-After", "45")
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"error":      "Too Many Requests",
+			"retryAfter": 30,
+		})
+	}))
+	defer server.Close()
+
+	client, _ := NewClient("test_key", WithBaseURL(server.URL))
+
+	_, err := client.GetInvoice(context.Background(), "inv_header")
+	apiErr, ok := err.(*APIError)
+	if !ok {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
+	if apiErr.Status != 429 || apiErr.RetryAfter != 45 {
+		t.Errorf("expected 429 with RetryAfter=45, got status=%d retryAfter=%d", apiErr.Status, apiErr.RetryAfter)
+	}
+
+	_, err = client.GetInvoice(context.Background(), "inv_body")
+	apiErr, ok = err.(*APIError)
+	if !ok {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
+	if apiErr.Status != 429 || apiErr.RetryAfter != 30 {
+		t.Errorf("expected 429 with RetryAfter=30, got status=%d retryAfter=%d", apiErr.Status, apiErr.RetryAfter)
 	}
 }
